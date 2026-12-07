@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Central de Solicitações · Vagas</title>
+    <style>
+        :root {
+            --navy: #0F1838;
+            --navy-2: #1C2A66;
+            --blue: #2F7FD1;
+            --blue-dark: #2569AE;
+            --blue-soft: #E3EEFB;
+            --page: #EEF3FA;
+            --ink: #17224A;
+            --muted: #5C6B8F;
+            --line: #D3DEF0;
+            --red: #D64545;
+            --yellow: #E8B923;
+            --green: #2E9E5B;
+            --orange: #F0952A;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            background: var(--page);
+            color: var(--ink);
+            font-family: "Segoe UI", Arial, sans-serif;
+            line-height: 1.5;
+        }
+        button, input, select, textarea { font: inherit; color: inherit; }
+        :focus-visible { outline: 3px solid #7CC0EE; outline-offset: 2px; }
+
+        /* Cabeçalho */
+        .topo {
+            background: linear-gradient(135deg, #0F1838, #1C2A66);
+            color: #fff;
+            padding: 32px 24px 36px;
+        }
+        .topo-in { max-width: 1400px; margin: 0 auto; }
+        .squad { margin: 0 0 6px; font-size: .78rem; font-weight: 700; letter-spacing: .14em; color: #7CC0EE; }
+        .topo h1 { margin: 0 0 8px; font-size: 2rem; line-height: 1.2; color: #fff; }
+        .topo p.desc { margin: 0; max-width: 62ch; color: #B9C7E6; }
+
+        main { max-width: 1400px; margin: 0 auto; padding: 24px; }
+        .area {
+            background: #fff;
+            border-radius: 20px;
+            box-shadow: 0 4px 18px rgba(15, 24, 56, .08);
+            padding: 24px;
+            margin-bottom: 24px;
+        }
+        h2 { margin: 0 0 16px; font-size: 1.2rem; color: var(--navy); }
+
+        /* Formulário */
+        .grid-form { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 18px; }
+        .campo { display: flex; flex-direction: column; gap: 4px; }
+        .campo.largo { grid-column: 1 / -1; }
+        label { font-size: .88rem; font-weight: 600; color: var(--navy); }
+        input, select, textarea {
+            width: 100%;
+            padding: 9px 12px;
+            background: #fff;
+            border: 1px solid var(--line);
+            border-radius: 10px;
+        }
+        textarea { min-height: 84px; resize: vertical; }
+        .acoes { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 16px; }
+        .btn {
+            border: 0;
+            border-radius: 12px;
+            padding: 10px 18px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .btn-primario { background: var(--blue); color: #fff; }
+        .btn-primario:hover { background: var(--blue-dark); }
+        .btn-sec { background: var(--blue-soft); color: var(--navy-2); }
+        .btn-sec:hover { background: #D3E4F8; }
+        .btn:disabled { opacity: .45; cursor: not-allowed; }
+        .aviso { margin-top: 16px; padding: 12px 16px; border-radius: 12px; font-weight: 600; }
+        .aviso[hidden] { display: none; }
+        .aviso ul { margin: 0; padding-left: 20px; }
+        .aviso.erro { background: #FDECEC; color: #9B2C2C; }
+        .aviso.ok { background: #E4F5EB; color: #1E6B3E; }
+
+        /* Resumo */
+        .resumo { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 18px; }
+        .contador {
+            background: var(--blue-soft);
+            border-radius: 16px;
+            padding: 16px 20px;
+        }
+        .contador strong { display: block; font-size: 2.4rem; line-height: 1.1; font-weight: 800; color: var(--navy); }
+        .contador span { color: var(--muted); font-size: .92rem; }
+        .filtros { display: grid; grid-template-columns: 240px 1fr; gap: 14px; max-width: 700px; margin-bottom: 16px; }
+
+        /* Legenda */
+        .legenda { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin-bottom: 14px; color: var(--muted); font-size: .9rem; }
+        .legenda .item { display: inline-flex; align-items: center; gap: 6px; }
+        .bolinha { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+        .bolinha.alta { background: var(--red); }
+        .bolinha.media { background: var(--yellow); }
+        .bolinha.baixa { background: var(--green); }
+
+        /* Kanban */
+        .quadro { display: grid; grid-template-columns: repeat(5, minmax(260px, 1fr)); gap: 14px; overflow-x: auto; padding-bottom: 8px; }
+        .coluna { background: var(--blue-soft); border-radius: 16px; padding: 12px; min-height: 160px; }
+        .coluna h3 {
+            margin: 4px 4px 12px;
+            display: flex; justify-content: space-between; align-items: center;
+            font-size: 1rem; color: var(--navy);
+        }
+        .coluna h3 .n {
+            background: #fff; color: var(--navy-2);
+            border-radius: 999px; padding: 0 10px; font-size: .85rem; font-weight: 700;
+        }
+        .vazio { color: var(--muted); font-size: .88rem; padding: 8px 4px; }
+
+        .card {
+            background: #fff;
+            border-radius: 14px;
+            box-shadow: 0 2px 10px rgba(15, 24, 56, .08);
+            border-left: 6px solid var(--line);
+            padding: 12px 14px;
+            margin-bottom: 12px;
+        }
+        .card.p-alta { border-left-color: var(--red); }
+        .card.p-media { border-left-color: var(--yellow); }
+        .card.p-baixa { border-left-color: var(--green); }
+        .card.encerrado { opacity: .62; background: #F6F8FC; }
+        .card-topo { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+        .card h4 { margin: 0; font-size: 1rem; color: var(--navy); }
+        .card .qtd { display: block; font-size: .85rem; font-weight: 400; color: var(--muted); }
+        .selos { display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
+        .selo { font-size: .74rem; font-weight: 700; padding: 2px 10px; border-radius: 999px; white-space: nowrap; }
+        .selo.alta { background: var(--red); color: #fff; }
+        .selo.media { background: var(--yellow); color: #3D2F00; }
+        .selo.baixa { background: var(--green); color: #fff; }
+        .selo.atrasada { background: var(--orange); color: #fff; }
+        .meta { margin: 8px 0 0; padding: 0; list-style: none; font-size: .86rem; color: var(--muted); }
+        .meta b { color: var(--ink); font-weight: 600; }
+        .detalhes { margin-top: 10px; padding: 10px 12px; background: var(--page); border-radius: 10px; font-size: .86rem; }
+        .detalhes[hidden] { display: none; }
+        .detalhes p { margin: 0 0 6px; }
+        .detalhes p:last-child { margin-bottom: 0; }
+        .resultado { margin-top: 10px; font-size: .86rem; }
+        .resultado select { padding: 6px 10px; margin-top: 4px; }
+        .resultado .data { margin: 6px 0 0; color: var(--muted); }
+        .card-botoes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+        .card-botoes .btn { padding: 6px 12px; font-size: .84rem; border-radius: 10px; }
+
+        @media (max-width: 900px) {
+            .grid-form { grid-template-columns: repeat(2, 1fr); }
+            .resumo { grid-template-columns: repeat(2, 1fr); }
+        }
+        @media (max-width: 560px) {
+            .grid-form { grid-template-columns: 1fr; }
+            .filtros { grid-template-columns: 1fr; }
+            .topo h1 { font-size: 1.6rem; }
+            main { padding: 16px; }
+            .area { padding: 18px; }
+        }
+    </style>
+</head>
+<body>
+
+<header class="topo">
+    <div class="topo-in">
+        <p class="squad">SQUAD AURORA</p>
+        <h1>Central de Solicitações · Vagas</h1>
+        <p class="desc">Gestores abrem chamados de vaga e o RH acompanha cada etapa até o encerramento, num só lugar.</p>
+    </div>
+</header>
+
+<main>
+
+    <section class="area" aria-labelledby="t-form">
+        <h2 id="t-form">Abrir chamado de vaga</h2>
+        <form id="form" novalidate>
+            <div class="grid-form">
+                <div class="campo">
+                    <label for="gestor">Gestor solicitante</label>
+                    <input id="gestor" type="text" autocomplete="off">
+                </div>
+                <div class="campo">
+                    <label for="area">Área</label>
+                    <select id="area">
+                        <option value="">Selecione</option>
+                        <option>Operações</option><option>Financeiro</option><option>Comercial</option><option>TI</option><option>Administrativo</option>
+                    </select>
+                </div>
+                <div class="campo">
+                    <label for="cargo">Cargo</label>
+                    <input id="cargo" type="text" autocomplete="off">
+                </div>
+                <div class="campo">
+                    <label for="qtd">Quantidade de vagas</label>
+                    <input id="qtd" type="number" min="1" step="1">
+                </div>
+                <div class="campo">
+                    <label for="tipo">Tipo de contratação</label>
+                    <select id="tipo">
+                        <option value="">Selecione</option>
+                        <option>CLT</option><option>Estágio</option><option>Temporário</option><option>PJ</option>
+                    </select>
+                </div>
+                <div class="campo">
+                    <label for="modalidade">Modalidade</label>
+                    <select id="modalidade">
+                        <option value="">Selecione</option>
+                        <option>Presencial</option><option>Híbrido</option><option>Remoto</option>
+                    </select>
+                </div>
+                <div class="campo">
+                    <label for="motivo">Motivo</label>
+                    <select id="motivo">
+                        <option value="">Selecione</option>
+                        <option>Aumento de quadro</option><option>Substituição</option>
+                    </select>
+                </div>
+                <div class="campo">
+                    <label for="salario">Faixa salarial</label>
+                    <input id="salario" type="text" autocomplete="off">
+                </div>
+                <div class="campo">
+                    <label for="prioridade">Prioridade</label>
+                    <select id="prioridade">
+                        <option value="">Selecione</option>
+                        <option>Alta</option><option>Média</option><option>Baixa</option>
+                    </select>
+                </div>
+                <div class="campo">
+                    <label for="prazo">Prazo para contratar</label>
+                    <input id="prazo" type="date">
+                </div>
+                <div class="campo largo">
+                    <label for="requisitos">Requisitos da vaga</label>
+                    <textarea id="requisitos"></textarea>
+                </div>
+            </div>
+            <div id="aviso" class="aviso" role="alert" hidden></div>
+            <div class="acoes">
+                <button type="submit" class="btn btn-primario">Abrir chamado</button>
+            </div>
+        </form>
+    </section>
+
+    <section class="area" aria-labelledby="t-painel">
+        <h2 id="t-painel">Acompanhamento das vagas</h2>
+
+        <div class="resumo" id="resumo"></div>
+
+        <div class="filtros">
+            <div class="campo">
+                <label for="f-area">Filtrar por área</label>
+                <select id="f-area">
+                    <option value="">Todas as áreas</option>
+                    <option>Operações</option><option>Financeiro</option><option>Comercial</option><option>TI</option><option>Administrativo</option>
+                </select>
+            </div>
+            <div class="campo">
+                <label for="f-busca">Buscar gestor</label>
+                <input id="f-busca" type="search" placeholder="Nome do gestor" autocomplete="off">
+            </div>
+        </div>
+
+        <div class="legenda" aria-label="Legenda do semáforo de prioridade">
+            <strong>Prioridade:</strong>
+            <span class="item"><span class="bolinha alta"></span> Alta</span>
+            <span class="item"><span class="bolinha media"></span> Média</span>
+            <span class="item"><span class="bolinha baixa"></span> Baixa</span>
+        </div>
+
+        <div class="quadro" id="quadro"></div>
+
+        <div class="acoes">
+            <button type="button" class="btn btn-sec" id="restaurar">Restaurar dados de exemplo</button>
+        </div>
+    </section>
+
+</main>
+
+<script>
+    (function () {
+        'use strict';
+
+        var ETAPAS = ['Aberta', 'Triagem', 'Divulgada', 'Entrevistas', 'Encerrada'];
+        var PRI = { 'Alta': 'alta', 'Média': 'media', 'Baixa': 'baixa' };
+        var PRI_ORDEM = { 'Alta': 0, 'Média': 1, 'Baixa': 2 };
+        var KEY = 'central-vagas-kanban-v1';
+
+        var vagas = [];
+        var abertos = {}; // ids com detalhes visíveis
+
+        /* ---------- Datas ---------- */
+        function pad(n) { return (n < 10 ? '0' : '') + n; }
+        function iso(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+        function hoje() { return iso(new Date()); }
+        function dias(n) { var d = new Date(); d.setDate(d.getDate() + n); return iso(d); }
+        function br(s) {
+            if (!s) return '';
+            var p = s.split('-');
+            return p[2] + '/' + p[1] + '/' + p[0];
+        }
+
+        function esc(s) {
+            return String(s).replace(/[&<>"']/g, function (c) {
+                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+            });
+        }
+
+        /* ---------- Dados ---------- */
+        function exemplo() {
+            return [
+                { id: 'ex1', gestor: 'Marina Costa', area: 'TI', cargo: 'Analista de Dados', qtd: 1, tipo: 'CLT', modalidade: 'Híbrido', motivo: 'Aumento de quadro', salario: 'R$ 7.000 a R$ 9.000', prioridade: 'Alta', prazo: dias(-12), requisitos: 'SQL avançado, Power BI e experiência com indicadores de negócio.', etapa: 2, resultado: '', encerradaEm: '' },
+                { id: 'ex2', gestor: 'Rafael Mendes', area: 'Financeiro', cargo: 'Assistente Financeiro', qtd: 2, tipo: 'CLT', modalidade: 'Presencial', motivo: 'Substituição', salario: 'R$ 3.200 a R$ 4.000', prioridade: 'Média', prazo: dias(-4), requisitos: 'Contas a pagar e a receber, conciliação bancária e Excel intermediário.', etapa: 1, resultado: '', encerradaEm: '' },
+                { id: 'ex3', gestor: 'Juliana Prado', area: 'Comercial', cargo: 'Representante Comercial', qtd: 3, tipo: 'PJ', modalidade: 'Remoto', motivo: 'Aumento de quadro', salario: 'Comissão + R$ 2.500 fixos', prioridade: 'Alta', prazo: dias(10), requisitos: 'Experiência em vendas B2B e boa comunicação com clientes.', etapa: 0, resultado: '', encerradaEm: '' },
+                { id: 'ex4', gestor: 'Carlos Teixeira', area: 'Administrativo', cargo: 'Estagiário Administrativo', qtd: 1, tipo: 'Estágio', modalidade: 'Presencial', motivo: 'Substituição', salario: 'Bolsa de R$ 1.600', prioridade: 'Baixa', prazo: dias(25), requisitos: 'Cursando Administração, pacote Office e organização de documentos.', etapa: 3, resultado: '', encerradaEm: '' },
+                { id: 'ex5', gestor: 'Patrícia Lima', area: 'Operações', cargo: 'Operador de Logística', qtd: 4, tipo: 'Temporário', modalidade: 'Presencial', motivo: 'Aumento de quadro', salario: 'R$ 2.400', prioridade: 'Média', prazo: dias(7), requisitos: 'Experiência em expedição e disponibilidade para turnos.', etapa: 0, resultado: '', encerradaEm: '' },
+                { id: 'ex6', gestor: 'Fernanda Rocha', area: 'Administrativo', cargo: 'Analista Administrativo', qtd: 1, tipo: 'CLT', modalidade: 'Híbrido', motivo: 'Substituição', salario: 'R$ 3.800 a R$ 4.500', prioridade: 'Baixa', prazo: dias(-3), requisitos: 'Rotinas administrativas, atendimento interno e controle de contratos.', etapa: 4, resultado: 'Vaga preenchida', encerradaEm: dias(-2) }
+            ];
+        }
+
+        function salvar() {
+            try { localStorage.setItem(KEY, JSON.stringify(vagas)); } catch (e) { /* sem armazenamento */ }
+        }
+
+        function carregar() {
+            try {
+                var bruto = localStorage.getItem(KEY);
+                if (bruto) {
+                    var lista = JSON.parse(bruto);
+                    if (Array.isArray(lista)) { vagas = lista; return; }
+                }
+            } catch (e) { /* usa o exemplo */ }
+            vagas = exemplo();
+            salvar();
+        }
+
+        /* ---------- Regras ---------- */
+        function atrasada(v) { return v.etapa !== 4 && v.prazo < hoje(); }
+
+        function comparar(a, b) {
+            var aa = atrasada(a) ? 0 : 1, bb = atrasada(b) ? 0 : 1;
+            if (aa !== bb) return aa - bb;
+            if (PRI_ORDEM[a.prioridade] !== PRI_ORDEM[b.prioridade]) return PRI_ORDEM[a.prioridade] - PRI_ORDEM[b.prioridade];
+            if (a.prazo !== b.prazo) return a.prazo < b.prazo ? -1 : 1;
+            return 0;
+        }
+
+        function filtradas() {
+            var area = document.getElementById('f-area').value;
+            var busca = document.getElementById('f-busca').value.trim().toLowerCase();
+            return vagas.filter(function (v) {
+                if (area && v.area !== area) return false;
+                if (busca && v.gestor.toLowerCase().indexOf(busca) === -1) return false;
+                return true;
+            });
+        }
+
+        /* ---------- Render ---------- */
+        function plural(n) { return n + (n === 1 ? ' vaga' : ' vagas'); }
+
+        function cardHTML(v) {
+            var enc = v.etapa === 4;
+            var cls = 'card p-' + PRI[v.prioridade] + (enc ? ' encerrado' : '');
+            var h = '<article class="' + cls + '">';
+            h += '<div class="card-topo"><h4>' + esc(v.cargo) + '<span class="qtd">' + plural(v.qtd) + '</span></h4>';
+            h += '<div class="selos"><span class="selo ' + PRI[v.prioridade] + '">' + esc(v.prioridade) + '</span>';
+            if (atrasada(v)) h += '<span class="selo atrasada">Atrasada</span>';
+            h += '</div></div>';
+            h += '<ul class="meta">';
+            h += '<li><b>Área:</b> ' + esc(v.area) + '</li>';
+            h += '<li><b>Gestor:</b> ' + esc(v.gestor) + '</li>';
+            h += '<li><b>Contratação:</b> ' + esc(v.tipo) + '</li>';
+            h += '<li><b>Modalidade:</b> ' + esc(v.modalidade) + '</li>';
+            h += '<li><b>Prazo:</b> ' + br(v.prazo) + '</li>';
+            h += '</ul>';
+
+            var aberto = !!abertos[v.id];
+            h += '<div class="detalhes"' + (aberto ? '' : ' hidden') + '>';
+            h += '<p><b>Motivo:</b> ' + esc(v.motivo) + '</p>';
+            h += '<p><b>Salário:</b> ' + esc(v.salario) + '</p>';
+            h += '<p><b>Requisitos:</b> ' + esc(v.requisitos) + '</p>';
+            h += '</div>';
+
+            if (enc) {
+                h += '<div class="resultado"><label for="res-' + esc(v.id) + '">Resultado</label>';
+                h += '<select id="res-' + esc(v.id) + '" data-action="resultado" data-id="' + esc(v.id) + '">';
+                ['', 'Vaga preenchida', 'Cancelada'].forEach(function (o) {
+                    h += '<option value="' + o + '"' + (v.resultado === o ? ' selected' : '') + '>' + (o || 'Selecione o resultado') + '</option>';
+                });
+                h += '</select>';
+                h += '<p class="data">Encerrada em ' + br(v.encerradaEm) + '</p></div>';
+            }
+
+            h += '<div class="card-botoes">';
+            h += '<button type="button" class="btn btn-sec" data-action="voltar" data-id="' + esc(v.id) + '"' + (v.etapa === 0 ? ' disabled' : '') + '>← Voltar</button>';
+            h += '<button type="button" class="btn btn-sec" data-action="avancar" data-id="' + esc(v.id) + '"' + (enc ? ' disabled' : '') + '>Avançar →</button>';
+            h += '<button type="button" class="btn btn-sec" data-action="detalhes" data-id="' + esc(v.id) + '">' + (aberto ? 'Ocultar detalhes' : 'Ver detalhes') + '</button>';
+            h += '</div></article>';
+            return h;
+        }
+
+        function render() {
+            var lista = filtradas();
+
+            var ativas = lista.filter(function (v) { return v.etapa !== 4; });
+            var cont = [
+                [ativas.length, 'Vagas ativas'],
+                [ativas.filter(atrasada).length, 'Atrasadas'],
+                [ativas.filter(function (v) { return v.prioridade === 'Alta'; }).length, 'Alta prioridade'],
+                [lista.length - ativas.length, 'Encerradas']
+            ];
+            document.getElementById('resumo').innerHTML = cont.map(function (c) {
+                return '<div class="contador"><strong>' + c[0] + '</strong><span>' + c[1] + '</span></div>';
+            }).join('');
+
+            var quadro = document.getElementById('quadro');
+            quadro.innerHTML = ETAPAS.map(function (nome, i) {
+                var cards = lista.filter(function (v) { return v.etapa === i; }).sort(comparar);
+                var corpo = cards.length ? cards.map(cardHTML).join('') : '<p class="vazio">Nenhuma vaga nesta etapa.</p>';
+                return '<section class="coluna" aria-label="' + nome + '"><h3>' + nome + '<span class="n">' + cards.length + '</span></h3>' + corpo + '</section>';
+            }).join('');
+        }
+
+        function achar(id) {
+            for (var i = 0; i < vagas.length; i++) if (vagas[i].id === id) return vagas[i];
+            return null;
+        }
+
+        /* ---------- Ações no quadro ---------- */
+        document.getElementById('quadro').addEventListener('click', function (e) {
+            var b = e.target.closest('button[data-action]');
+            if (!b) return;
+            var v = achar(b.getAttribute('data-id'));
+            if (!v) return;
+            var acao = b.getAttribute('data-action');
+
+            if (acao === 'detalhes') {
+                abertos[v.id] = !abertos[v.id];
+            } else if (acao === 'avancar' && v.etapa < 4) {
+                v.etapa += 1;
+                if (v.etapa === 4) { v.encerradaEm = hoje(); v.resultado = ''; }
+                salvar();
+            } else if (acao === 'voltar' && v.etapa > 0) {
+                if (v.etapa === 4) { v.encerradaEm = ''; v.resultado = ''; }
+                v.etapa -= 1;
+                salvar();
+            }
+            render();
+        });
+
+        document.getElementById('quadro').addEventListener('change', function (e) {
+            var s = e.target.closest('select[data-action="resultado"]');
+            if (!s) return;
+            var v = achar(s.getAttribute('data-id'));
+            if (!v) return;
+            v.resultado = s.value;
+            salvar();
+            render();
+        });
+
+        /* ---------- Filtros e restauração ---------- */
+        document.getElementById('f-area').addEventListener('change', render);
+        document.getElementById('f-busca').addEventListener('input', render);
+
+        document.getElementById('restaurar').addEventListener('click', function () {
+            if (!confirm('Restaurar os dados de exemplo? As vagas atuais serão substituídas.')) return;
+            vagas = exemplo();
+            abertos = {};
+            salvar();
+            render();
+        });
+
+        /* ---------- Formulário ---------- */
+        var form = document.getElementById('form');
+        var aviso = document.getElementById('aviso');
+
+        function mostrar(tipo, mensagens) {
+            aviso.className = 'aviso ' + tipo;
+            aviso.innerHTML = mensagens.length === 1
+                ? esc(mensagens[0])
+                : '<ul>' + mensagens.map(function (m) { return '<li>' + esc(m) + '</li>'; }).join('') + '</ul>';
+            aviso.hidden = false;
+        }
+
+        function val(id) { return document.getElementById(id).value.trim(); }
+
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            var campos = ['gestor', 'area', 'cargo', 'qtd', 'tipo', 'modalidade', 'motivo', 'salario', 'prioridade', 'prazo', 'requisitos'];
+            var d = {};
+            campos.forEach(function (c) { d[c] = val(c); });
+
+            var vazio = campos.some(function (c) { return d[c] === ''; });
+            if (vazio) {
+                mostrar('erro', ['Preencha todos os campos para o chamado não chegar incompleto ao RH.']);
+                return;
+            }
+
+            var erros = [];
+            var q = Number(d.qtd);
+            if (!/^\d+$/.test(d.qtd) || !Number.isInteger(q) || q <= 0) {
+                erros.push('A quantidade de vagas precisa ser um número inteiro maior que zero.');
+            }
+            if (d.requisitos.length < 10) {
+                erros.push('Descreva os requisitos da vaga com pelo menos 10 caracteres.');
+            }
+            if (d.prazo < hoje()) {
+                erros.push('O prazo para contratar não pode ser uma data que já passou.');
+            }
+            if (erros.length) { mostrar('erro', erros); return; }
+
+            vagas.push({
+                id: 'v' + Date.now() + Math.floor(Math.random() * 1000),
+                gestor: d.gestor, area: d.area, cargo: d.cargo, qtd: q, tipo: d.tipo,
+                modalidade: d.modalidade, motivo: d.motivo, salario: d.salario,
+                prioridade: d.prioridade, prazo: d.prazo, requisitos: d.requisitos,
+                etapa: 0, resultado: '', encerradaEm: ''
+            });
+            salvar();
+            form.reset();
+            document.getElementById('f-area').value = '';
+            document.getElementById('f-busca').value = '';
+            mostrar('ok', ['Chamado aberto!']);
+            render();
+        });
+
+        carregar();
+        render();
+    })();
+</script>
+</body>
+</html>
