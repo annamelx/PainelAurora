@@ -156,7 +156,8 @@ flowchart TD
 ```
 
 ## 🛠️ Tecnologias utilizadas
-
+<img width="1382" height="896" alt="AcompanhamentoVagas" src="https://github.com/user-attachments/assets/c3b8cd90-a379-415a-b4df-3f8eb368030b" />
+<img width="1607" height="869" alt="Solicitações" src="https://github.com/user-attachments/assets/48c3d339-dbce-4341-a0ae-61666abf3da1" />
 | Tecnologia | Aplicação |
 |---|---|
 | HTML5 | Estrutura da aplicação |
