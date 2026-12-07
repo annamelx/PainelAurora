@@ -147,6 +147,9 @@
         .resultado { margin-top: 10px; font-size: .86rem; }
         .resultado select { padding: 6px 10px; margin-top: 4px; }
         .resultado .data { margin: 6px 0 0; color: var(--muted); }
+        .historico { margin: 4px 0 0; padding-left: 18px; }
+        .historico li { margin-bottom: 4px; }
+        .historico time { color: var(--muted); font-size: .8rem; display: block; }
         .card-botoes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
         .card-botoes .btn { padding: 6px 12px; font-size: .84rem; border-radius: 10px; }
 
@@ -303,6 +306,34 @@
             var p = s.split('-');
             return p[2] + '/' + p[1] + '/' + p[0];
         }
+        // Data e hora local no formato 'AAAA-MM-DD HH:MM'
+        function agora() {
+            var d = new Date();
+            return iso(d) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+        }
+        function brHora(s) {
+            if (!s) return '';
+            var partes = s.split(' ');
+            return br(partes[0]) + (partes[1] ? ' às ' + partes[1] : '');
+        }
+
+        /* ---------- Rastreabilidade ---------- */
+        function registrar(v, texto) {
+            if (!Array.isArray(v.historico)) v.historico = [];
+            v.historico.push({ em: agora(), texto: texto });
+        }
+
+        // Histórico coerente para os dados de exemplo: abertura e cada etapa já percorrida.
+        // A última mudança de etapa cai há 2 dias (igual à data "Encerrada em" do exemplo).
+        function historicoExemplo(v) {
+            var inicio = -(v.etapa * 3 + 2);
+            var h = [{ em: dias(inicio) + ' 09:00', texto: 'Chamado aberto por ' + v.gestor + ' (etapa Aberta)' }];
+            for (var i = 1; i <= v.etapa; i++) {
+                h.push({ em: dias(inicio + i * 3) + ' 10:30', texto: 'Etapa alterada: ' + ETAPAS[i - 1] + ' → ' + ETAPAS[i] });
+            }
+            if (v.resultado) h.push({ em: dias(inicio + v.etapa * 3) + ' 11:00', texto: 'Resultado registrado: ' + v.resultado });
+            return h;
+        }
 
         function esc(s) {
             return String(s).replace(/[&<>"']/g, function (c) {
@@ -319,7 +350,7 @@
                 { id: 'ex4', gestor: 'Carlos Teixeira', area: 'Administrativo', cargo: 'Estagiário Administrativo', qtd: 1, tipo: 'Estágio', modalidade: 'Presencial', motivo: 'Substituição', salario: 'Bolsa de R$ 1.600', prioridade: 'Baixa', prazo: dias(25), requisitos: 'Cursando Administração, pacote Office e organização de documentos.', etapa: 3, resultado: '', encerradaEm: '' },
                 { id: 'ex5', gestor: 'Patrícia Lima', area: 'Operações', cargo: 'Operador de Logística', qtd: 4, tipo: 'Temporário', modalidade: 'Presencial', motivo: 'Aumento de quadro', salario: 'R$ 2.400', prioridade: 'Média', prazo: dias(7), requisitos: 'Experiência em expedição e disponibilidade para turnos.', etapa: 0, resultado: '', encerradaEm: '' },
                 { id: 'ex6', gestor: 'Fernanda Rocha', area: 'Administrativo', cargo: 'Analista Administrativo', qtd: 1, tipo: 'CLT', modalidade: 'Híbrido', motivo: 'Substituição', salario: 'R$ 3.800 a R$ 4.500', prioridade: 'Baixa', prazo: dias(-3), requisitos: 'Rotinas administrativas, atendimento interno e controle de contratos.', etapa: 4, resultado: 'Vaga preenchida', encerradaEm: dias(-2) }
-            ];
+            ].map(function (v) { v.historico = historicoExemplo(v); return v; });
         }
 
         function salvar() {
@@ -331,7 +362,17 @@
                 var bruto = localStorage.getItem(KEY);
                 if (bruto) {
                     var lista = JSON.parse(bruto);
-                    if (Array.isArray(lista)) { vagas = lista; return; }
+                    if (Array.isArray(lista)) {
+                        vagas = lista;
+                        // Vagas salvas antes desta versão não tinham histórico
+                        vagas.forEach(function (v) {
+                            if (!Array.isArray(v.historico)) {
+                                v.historico = [{ em: agora(), texto: 'Histórico iniciado (vaga criada antes do registro de etapas)' }];
+                            }
+                        });
+                        salvar();
+                        return;
+                    }
                 }
             } catch (e) { /* usa o exemplo */ }
             vagas = exemplo();
@@ -383,6 +424,11 @@
             h += '<p><b>Motivo:</b> ' + esc(v.motivo) + '</p>';
             h += '<p><b>Salário:</b> ' + esc(v.salario) + '</p>';
             h += '<p><b>Requisitos:</b> ' + esc(v.requisitos) + '</p>';
+            h += '<p><b>Histórico do processo:</b></p><ol class="historico">';
+            (v.historico || []).forEach(function (r) {
+                h += '<li><time>' + esc(brHora(r.em)) + '</time>' + esc(r.texto) + '</li>';
+            });
+            h += '</ol>';
             h += '</div>';
 
             if (enc) {
@@ -442,11 +488,13 @@
                 abertos[v.id] = !abertos[v.id];
             } else if (acao === 'avancar' && v.etapa < 4) {
                 v.etapa += 1;
+                registrar(v, 'Etapa alterada: ' + ETAPAS[v.etapa - 1] + ' → ' + ETAPAS[v.etapa]);
                 if (v.etapa === 4) { v.encerradaEm = hoje(); v.resultado = ''; }
                 salvar();
             } else if (acao === 'voltar' && v.etapa > 0) {
                 if (v.etapa === 4) { v.encerradaEm = ''; v.resultado = ''; }
                 v.etapa -= 1;
+                registrar(v, 'Etapa retornada: ' + ETAPAS[v.etapa + 1] + ' → ' + ETAPAS[v.etapa]);
                 salvar();
             }
             render();
@@ -458,6 +506,7 @@
             var v = achar(s.getAttribute('data-id'));
             if (!v) return;
             v.resultado = s.value;
+            registrar(v, s.value ? 'Resultado registrado: ' + s.value : 'Resultado removido');
             salvar();
             render();
         });
@@ -513,13 +562,15 @@
             }
             if (erros.length) { mostrar('erro', erros); return; }
 
-            vagas.push({
+            var nova = {
                 id: 'v' + Date.now() + Math.floor(Math.random() * 1000),
                 gestor: d.gestor, area: d.area, cargo: d.cargo, qtd: q, tipo: d.tipo,
                 modalidade: d.modalidade, motivo: d.motivo, salario: d.salario,
                 prioridade: d.prioridade, prazo: d.prazo, requisitos: d.requisitos,
-                etapa: 0, resultado: '', encerradaEm: ''
-            });
+                etapa: 0, resultado: '', encerradaEm: '', historico: []
+            };
+            registrar(nova, 'Chamado aberto por ' + d.gestor + ' (etapa Aberta)');
+            vagas.push(nova);
             salvar();
             form.reset();
             document.getElementById('f-area').value = '';
