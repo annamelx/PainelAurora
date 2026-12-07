@@ -150,6 +150,21 @@
         .historico { margin: 4px 0 0; padding-left: 18px; }
         .historico li { margin-bottom: 4px; }
         .historico time { color: var(--muted); font-size: .8rem; display: block; }
+
+        /* Triagem e análise de currículos */
+        .triagem { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+        .triagem textarea { min-height: 90px; margin-top: 4px; font-size: .84rem; }
+        .triagem .btn { padding: 6px 12px; font-size: .84rem; border-radius: 10px; margin-top: 6px; }
+        .cand { background: #fff; border-radius: 10px; padding: 8px 10px; margin: 6px 0; }
+        .cand-topo { display: flex; justify-content: space-between; gap: 6px; align-items: center; }
+        .cand-topo b { min-width: 0; overflow-wrap: anywhere; }
+        .cand-topo .selo { flex-shrink: 0; }
+        .cand p { margin: 4px 0 0; }
+        .cand .dados { color: var(--muted); font-size: .8rem; overflow-wrap: anywhere; }
+        .selo.ad-alta { background: var(--green); color: #fff; }
+        .selo.ad-media { background: var(--yellow); color: #3D2F00; }
+        .selo.ad-baixa { background: var(--red); color: #fff; }
+        .nota-ia { color: var(--muted); font-size: .76rem; margin-top: 6px !important; }
         .card-botoes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
         .card-botoes .btn { padding: 6px 12px; font-size: .84rem; border-radius: 10px; }
 
@@ -341,6 +356,83 @@
             });
         }
 
+        /* ---------- Triagem (etapa 3) e análise (etapa 4) de currículos ----------
+           Protótipo: roda no navegador com regras de texto. Em produção, a extração
+           seria feita por um modelo de IA (LLM) chamado por um servidor, que guarda a chave da API. */
+        var VAZIAS = {};
+        ('a o as os e de da do das dos em com para por um uma no na nos nas ou ao aos que como ' +
+         'experiencia conhecimento conhecimentos boa bom basico intermediario avancado ' +
+         'disponibilidade cursando nivel solida').split(' ').forEach(function (p) { VAZIAS[p] = true; });
+
+        function normalizar(s) {
+            return String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+        }
+        function palavras(s) {
+            return normalizar(s).replace(/[^a-z0-9+#]+/g, ' ').split(' ').filter(function (p) {
+                return p && !VAZIAS[p];
+            });
+        }
+
+        // Quebra o texto de requisitos da vaga em itens ("SQL avançado", "Power BI", ...)
+        function itensRequisito(texto) {
+            return String(texto).split(/[,;.\n]|\s+e\s+/).map(function (t) { return t.trim(); })
+                .filter(function (t) { return palavras(t).length > 0; });
+        }
+
+        // Palavra curta precisa aparecer igual; longa compara pelo radical (5 letras): "indicador" ~ "indicadores"
+        function palavraPresente(p, doCurriculo) {
+            if (p.length <= 3) return doCurriculo.indexOf(p) !== -1;
+            var radical = p.slice(0, 5);
+            return doCurriculo.some(function (w) { return w.indexOf(radical) === 0; });
+        }
+
+        // Etapa 3: extrai dados do currículo
+        function extrairDados(texto) {
+            var linhas = texto.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+            var m = texto.match(/nome\s*[:\-]\s*(.+)/i);
+            var nome = m ? m[1].trim() : '';
+            if (!nome) {
+                for (var i = 0; i < linhas.length; i++) {
+                    if (linhas[i].length <= 60 && !/[@\d]/.test(linhas[i])) { nome = linhas[i]; break; }
+                }
+            }
+            var email = (texto.match(/[\w.+-]+@[\w-]+\.[\w.]+/) || [''])[0];
+            var tel = (texto.match(/\(?\d{2}\)?\s?9?\d{4}[-\s]?\d{4}/) || [''])[0];
+            var anos = 0, r = /(\d{1,2})\s*\+?\s*anos?\s+(de\s+)?(experi|atua|trabalh)/gi, a;
+            while ((a = r.exec(normalizar(texto))) !== null) anos = Math.max(anos, Number(a[1]));
+            return { nome: nome || 'Candidato sem nome', email: email, telefone: tel, anos: anos };
+        }
+
+        // Etapa 4: compara os requisitos da vaga com o currículo
+        function analisarCurriculo(v, texto) {
+            var doCurriculo = palavras(texto);
+            var atende = [], faltam = [];
+            itensRequisito(v.requisitos).forEach(function (item) {
+                var ps = palavras(item);
+                var achadas = ps.filter(function (p) { return palavraPresente(p, doCurriculo); }).length;
+                (achadas / ps.length >= 0.5 ? atende : faltam).push(item);
+            });
+            var total = atende.length + faltam.length;
+            var c = extrairDados(texto);
+            c.id = 'c' + Date.now() + Math.floor(Math.random() * 1000);
+            c.atende = atende;
+            c.faltam = faltam;
+            c.aderencia = total ? Math.round(atende.length / total * 100) : 0;
+            c.em = agora();
+            return c;
+        }
+
+        function faixa(p) { return p >= 70 ? 'ad-alta' : (p >= 40 ? 'ad-media' : 'ad-baixa'); }
+
+        // Currículo fictício para demonstração: cobre parte dos requisitos da vaga
+        function curriculoExemplo(v) {
+            var itens = itensRequisito(v.requisitos);
+            var parte = itens.slice(0, Math.max(1, Math.ceil(itens.length * 2 / 3)));
+            return 'Nome: Beatriz Alves\nE-mail: beatriz.alves@email.com\nTelefone: (51) 99876-5432\n' +
+                'Resumo: 3 anos de experiência na área de ' + v.area + '.\n' +
+                'Competências: ' + parte.join(', ') + '.';
+        }
+
         /* ---------- Dados ---------- */
         function exemplo() {
             return [
@@ -429,6 +521,24 @@
                 h += '<li><time>' + esc(brHora(r.em)) + '</time>' + esc(r.texto) + '</li>';
             });
             h += '</ol>';
+
+            var cands = (v.candidatos || []).slice().sort(function (a, b) { return b.aderencia - a.aderencia; });
+            h += '<div class="triagem"><p><b>Triagem e análise de currículos (' + cands.length + '):</b></p>';
+            cands.forEach(function (c) {
+                h += '<div class="cand"><div class="cand-topo"><b>' + esc(c.nome) + '</b>';
+                h += '<span class="selo ' + faixa(c.aderencia) + '">' + c.aderencia + '% aderente</span></div>';
+                var dados = [c.email, c.telefone, c.anos ? c.anos + ' anos de experiência' : ''].filter(Boolean);
+                if (dados.length) h += '<p class="dados">' + esc(dados.join(' · ')) + '</p>';
+                if (c.atende.length) h += '<p>✔ <b>Atende:</b> ' + esc(c.atende.join('; ')) + '</p>';
+                if (c.faltam.length) h += '<p>✖ <b>Não encontrado:</b> ' + esc(c.faltam.join('; ')) + '</p>';
+                h += '</div>';
+            });
+            h += '<label for="cv-' + esc(v.id) + '">Cole o texto do currículo</label>';
+            h += '<textarea id="cv-' + esc(v.id) + '" placeholder="Nome, contato, experiência, competências..."></textarea>';
+            h += '<button type="button" class="btn btn-primario" data-action="analisar" data-id="' + esc(v.id) + '">Analisar currículo</button> ';
+            h += '<button type="button" class="btn btn-sec" data-action="cv-exemplo" data-id="' + esc(v.id) + '">Usar currículo de exemplo</button>';
+            h += '<p class="nota-ia">Protótipo: a análise roda no navegador com regras de texto. Em produção, um modelo de IA (LLM) faria a extração por meio de um servidor.</p>';
+            h += '</div>';
             h += '</div>';
 
             if (enc) {
@@ -486,6 +596,22 @@
 
             if (acao === 'detalhes') {
                 abertos[v.id] = !abertos[v.id];
+            } else if (acao === 'cv-exemplo') {
+                document.getElementById('cv-' + v.id).value = curriculoExemplo(v);
+                return; // só preenche o campo, sem redesenhar
+            } else if (acao === 'analisar') {
+                var campo = document.getElementById('cv-' + v.id);
+                var texto = campo.value.trim();
+                if (texto.length < 20) {
+                    campo.focus();
+                    campo.setAttribute('placeholder', 'Cole um currículo com pelo menos 20 caracteres para analisar.');
+                    return;
+                }
+                var c = analisarCurriculo(v, texto);
+                if (!Array.isArray(v.candidatos)) v.candidatos = [];
+                v.candidatos.push(c);
+                registrar(v, 'Currículo analisado: ' + c.nome + ' (' + c.aderencia + '% de aderência)');
+                salvar();
             } else if (acao === 'avancar' && v.etapa < 4) {
                 v.etapa += 1;
                 registrar(v, 'Etapa alterada: ' + ETAPAS[v.etapa - 1] + ' → ' + ETAPAS[v.etapa]);
